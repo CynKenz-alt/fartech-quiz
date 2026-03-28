@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>FarTech Multiplayer Quiz</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
+
+<style>
+body {
+    background: linear-gradient(135deg,#4b0082,#7b2cbf);
+    color:white;
+    text-align:center;
+    font-family:sans-serif;
+}
+
+.logo {
+    width:70px;height:70px;
+    background:white;color:#5a2ca0;
+    border-radius:50%;
+    margin:20px auto;
+    display:flex;align-items:center;justify-content:center;
+    font-size:32px;font-weight:bold;
+}
+
+.option {
+    display:block;
+    margin:10px auto;
+    padding:10px;
+    width:200px;
+}
+
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="logo">F</div>
+<h2>FarTech Multiplayer Quiz</h2>
+
+<!-- JOIN -->
+<div id="join">
+<input id="name" placeholder="Enter your name">
+<button onclick="joinGame()">Join Game</button>
+</div>
+
+<!-- GAME -->
+<div id="game" class="hidden">
+<h3 id="status"></h3>
+<div id="question"></div>
+</div>
+
+<script>
+// 🔥 PASTE YOUR FIREBASE CONFIG HERE
+const firebaseConfig = {
+  apiKey: "YOUR_KEY",
+  authDomain: "YOUR_APP",
+  databaseURL: "YOUR_DB",
+  projectId: "YOUR_ID",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
+};
+
+const app = firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let playerId;
+
+// QUESTIONS
+const questions = [
+{q:"Official passport sources?",options:["True","False","Not Sure"],a:0},
+{q:"Knowledge is?",options:["Trust","Experience","Expertise"],a:2},
+{q:"Technical needed?",options:["True","False","Depends"],a:0},
+{q:"Trust most important?",options:["True","False","Not Always"],a:0},
+{q:"PSB anywhere?",options:["True","False","Not Defined"],a:1},
+{q:"Old content Medium?",options:["True","False","Sometimes"],a:1},
+{q:"Celebrities only gossip?",options:["True","False","Mostly"],a:1},
+{q:"Stale PQ?",options:["True","False","Rare"],a:0},
+{q:"Exact intent?",options:["FullyM","HM","MM"],a:0},
+{q:"No chance rating?",options:["SM","MM","FailsM"],a:2},
+{q:"PQ changes unmet?",options:["Yes","No","Only Know"],a:1},
+{q:"Info intent?",options:["Do","Know","Website"],a:1}
+];
+
+// JOIN
+function joinGame(){
+    let name=document.getElementById("name").value;
+    if(!name) return alert("Enter name");
+
+    playerId = db.ref("players").push().key;
+
+    db.ref("players/"+playerId).set({
+        name:name,
+        score:0
+    });
+
+    join.classList.add("hidden");
+    game.classList.remove("hidden");
+
+    listenGame();
+}
+
+// LISTEN
+function listenGame(){
+    db.ref("game").on("value",snap=>{
+        let game=snap.val();
+        if(!game) return;
+
+        let current = game.currentPlayer;
+
+        db.ref("players").once("value",p=>{
+            let players = Object.keys(p.val());
+            let myTurn = players[current]===playerId;
+
+            status.innerText = myTurn ? "YOUR TURN" : "Waiting...";
+
+            if(myTurn){
+                showQuestion(game.card);
+            }
+        });
+    });
+}
+
+// SHOW QUESTION
+function showQuestion(i){
+    let q = questions[i];
+
+    question.innerHTML = `<h3>${q.q}</h3>`;
+
+    q.options.forEach((opt,idx)=>{
+        question.innerHTML += `<button class="option" onclick="answer(${idx},${q.a})">${opt}</button>`;
+    });
+}
+
+// ANSWER
+function answer(sel,correct){
+    if(sel===correct){
+        db.ref("players/"+playerId+"/score").transaction(s=> (s||0)+2);
+    }
+
+    db.ref("game").update({
+        currentPlayer: firebase.database.ServerValue.increment(1)
+    });
+
+    question.innerHTML="";
+}
+</script>
+
+</body>
+</html>
